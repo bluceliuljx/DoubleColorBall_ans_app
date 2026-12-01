@@ -1,0 +1,27 @@
+# ---- 签名凭据(绝不能提交)----
+android/ssq-signing.properties
+*.jks
+*.keystore
+
+# ---- 构建产物 ----
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+ios/build/
+ios/www/
+ios/node_modules/
+ios/App/
+ios/*.ipa
+ios/*.xcodeproj/
+ios/*.xcworkspace/
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+
+# ---- 编辑器 ----
+.vscode/
+.idea/
+.DS_Store

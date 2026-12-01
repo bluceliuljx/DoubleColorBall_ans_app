@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="双色球选号">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>双色球选号器</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-palette="#257de0">
+
+<div class="app viz-root">
+
+  <header class="topbar">
+    <div class="topbar-l">
+      <span class="brand">双色球选号</span>
+      <span class="brand-sub" id="dataStamp">加载中…</span>
+    </div>
+    <div class="topbar-btns">
+      <button class="icon-btn" id="updateBtn" aria-label="更新开奖数据" title="更新开奖数据">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M20 12a8 8 0 11-2.34-5.66M20 4v5h-5" fill="none"
+                stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="themeBtn" aria-label="切换深浅色">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M12 3a9 9 0 109 9 7.5 7.5 0 01-9-9z" fill="none"
+              stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ============ 选号 ============ -->
+  <main class="view" id="view-gen">
+    <section class="card card-gen">
+      <div class="gen-head">
+        <div>
+          <h1 class="gen-title">第 <span id="targetIssue">—</span> 期</h1>
+          <p class="gen-sub" id="targetDate">—</p>
+        </div>
+        <div class="gen-actions">
+          <label class="switch">
+            <input type="checkbox" id="useModels" checked>
+            <span>用历史数据排序</span>
+          </label>
+          <button class="btn btn-primary" id="genBtn">生成 5 注</button>
+        </div>
+      </div>
+
+      <ol class="tickets" id="tickets"></ol>
+
+      <div class="coverage" id="coverage"></div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">期望值(必读)</h2>
+      <div class="kpi-row" id="evRow"></div>
+      <p class="note" id="evNote"></p>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">历史数据在这里的作用</h2>
+      <ul class="facts" id="historyFacts"></ul>
+      <button class="btn btn-ghost" id="cmpBtn">跑一次对照实验</button>
+      <div id="cmpOut" hidden></div>
+    </section>
+  </main>
+
+  <!-- ============ 战绩 ============ -->
+  <main class="view" id="view-track" hidden>
+    <section class="card">
+      <div class="kpi-row" id="trackKpis"></div>
+    </section>
+
+    <section class="card">
+      <div class="chart-head">
+        <div>
+          <h2 class="card-title">累计平均红球命中</h2>
+          <p class="card-sub">每结算一注就更新一次;横线是随机选号的期望值</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="tableToggle">表格视图</button>
+      </div>
+      <div class="chart-wrap" id="chartWrap"></div>
+      <div class="table-wrap" id="tableWrap" hidden></div>
+      <p class="note" id="trackNote"></p>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">逐期明细</h2>
+      <div class="table-wrap" id="detailWrap"></div>
+    </section>
+  </main>
+
+  <!-- ============ 留痕 ============ -->
+  <main class="view" id="view-log" hidden>
+    <section class="card">
+      <div class="chart-head">
+        <div>
+          <h2 class="card-title">预测留痕</h2>
+          <p class="card-sub">开奖前写入本机;开奖后结算,攒出真正样本外的战绩</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="settleBtn">结算已开奖</button>
+      </div>
+      <div class="table-wrap" id="logWrap"></div>
+      <div class="log-actions">
+        <button class="btn btn-ghost btn-sm" id="clearLogBtn">清空留痕</button>
+        <button class="btn btn-ghost btn-sm" id="exportBtn">导出 CSV</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ 设置 ============ -->
+  <main class="view" id="view-set" hidden>
+    <section class="card">
+      <h2 class="card-title">设置</h2>
+      <div class="form">
+        <label class="field">
+          <span>每次生成注数</span>
+          <input type="number" id="nTickets" min="1" max="50" step="1" value="5">
+        </label>
+        <label class="field">
+          <span>数据源(远程 JSON,留空则用内置)</span>
+          <input type="url" id="remoteUrl" placeholder="https://raw.githubusercontent.com/…/latest.json">
+        </label>
+        <label class="field">
+          <span>自动留痕</span>
+          <input type="checkbox" id="autoLog" checked>
+        </label>
+        <label class="field">
+          <span>显示期望值</span>
+          <input type="checkbox" id="showEV" checked>
+        </label>
+      </div>
+      <p class="note">设置保存在本机(localStorage)。</p>
+    </section>
+    <section class="card">
+      <h2 class="card-title">关于</h2>
+      <p class="note" style="line-height:1.75">
+        覆盖优先策略:5 注 × 6 个互不重叠的红球 → 覆盖 33 个里的 30 个 →
+        开奖出 6 个球,只剩 3 个没覆盖 → <strong>数学上必然命中至少 1 个红球</strong>。
+        蓝球摊开 5 个 → 中蓝球概率 6.25% → 31.25%。<br><br>
+        但期望收益只由注数决定:每注期望回收 0.4863 元,投入 2 元,
+        所以每期期望净仍为负。<strong>提高的是中奖频率,不是期望收益。</strong><br><br>
+        统计方法论与检验见研究报告;本工具是演示与记录工具,不构成任何购彩推荐。
+      </p>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button class="tab is-active" data-view="gen"><span class="tab-ico">◎</span><span>选号</span></button>
+    <button class="tab" data-view="track"><span class="tab-ico">◔</span><span>战绩</span></button>
+    <button class="tab" data-view="log"><span class="tab-ico">✎</span><span>留痕</span></button>
+    <button class="tab" data-view="set"><span class="tab-ico">⚙</span><span>设置</span></button>
+  </nav>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- 应用内确认框(不能用原生 confirm:Android WebView 默认不实现 JS 对话框,confirm() 直接返回 false) -->
+<div class="modal" id="confirmBox" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirmMsg">
+    <p class="modal-msg" id="confirmMsg"></p>
+    <div class="modal-btns">
+      <button class="btn btn-ghost" id="confirmCancel">取消</button>
+      <button class="btn btn-primary" id="confirmOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 导出面板(WebView 里没有下载管理器,提供复制兜底) -->
+<div class="modal" id="exportBox" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true">
+    <p class="modal-msg">留痕 CSV 已生成。点「复制」可粘贴到任意地方;若浏览器支持下载,也会自动下载。</p>
+    <textarea id="exportText" class="export-text" readonly></textarea>
+    <div class="modal-btns">
+      <button class="btn btn-ghost" id="exportCancel">关闭</button>
+      <button class="btn btn-primary" id="exportCopy">复制</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

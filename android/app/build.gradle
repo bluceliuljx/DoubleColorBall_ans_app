@@ -1,0 +1,100 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.ssq.generator'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.ssq.generator"
+        minSdk 24                 // Android 7.0+
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+        resConfigs "zh", "en"
+    }
+
+    // 用 assets 里的 www 目录作为应用内容
+    sourceSets {
+        main {
+            assets.srcDirs += ['src/main/assets']
+        }
+    }
+
+    signingConfigs {
+        release {
+            // 签名凭据只从本地属性文件 / 环境变量 / -P 参数读取,
+            // **不在本文件里硬编码任何密码**(本文件要提交到 GitHub)
+            def local = new Properties()
+            def propsFile = rootProject.file('ssq-signing.properties')
+            if (propsFile.exists()) {
+                propsFile.withInputStream { local.load(it) }
+            }
+            def storePath = local.getProperty('storeFile')
+                ?: project.findProperty('SSQ_STORE_FILE')
+                ?: System.getenv('SSQ_STORE_FILE')
+            def storePw = local.getProperty('storePassword')
+                ?: project.findProperty('SSQ_STORE_PASSWORD')
+                ?: System.getenv('SSQ_STORE_PASSWORD')
+            def keyAliasV = local.getProperty('keyAlias')
+                ?: project.findProperty('SSQ_KEY_ALIAS')
+                ?: System.getenv('SSQ_KEY_ALIAS') ?: 'ssq'
+            def keyPw = local.getProperty('keyPassword')
+                ?: project.findProperty('SSQ_KEY_PASSWORD')
+                ?: System.getenv('SSQ_KEY_PASSWORD')
+            if (storePath && storePw && keyPw && file(storePath).exists()) {
+                storeFile file(storePath)
+                storePassword storePw
+                keyAlias keyAliasV
+                keyPassword keyPw
+                println "SSQ: signing with ${storePath}"
+            } else {
+                println "SSQ: no signing credentials -> unsigned output"
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (rootProject.file('ssq-signing.properties').exists()
+                || project.hasProperty('SSQ_STORE_FILE')
+                || System.getenv('SSQ_STORE_FILE')) {
+                signingConfig signingConfigs.release
+            }
+        }
+        debug {
+            applicationIdSuffix ".debug"
+            versionNameSuffix "-debug"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packagingOptions {
+        resources {
+            excludes += ['META-INF/*']
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    // WebViewAssetLoader:把 assets 用 https:// 虚拟域名提供,
+    // 这样 localStorage / Service Worker / fetch 全部与网页版一致
+    implementation 'androidx.webkit:webkit:1.11.0'
+}
+
+// 修复 checkReleaseDuplicateClasses 失败:
+// Kotlin 1.8 起 kotlin-stdlib-jdk7 / jdk8 已合并进主包,旧变体是空壳但仍会被打进 dex,
+// 与主包里的同名类冲突。这里把传递依赖里的旧变体排除掉。
+configurations.configureEach {
+    exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
+    exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
+}
