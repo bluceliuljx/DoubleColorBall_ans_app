@@ -1,0 +1,89 @@
+name: 构建 iOS IPA
+
+# 在 GitHub 的 macOS runner 上打包(不需要你自己的 Mac)。
+# 产出的 IPA 默认**未签名** —— 装到真机需要你自己的苹果签名(见 ios/README.md)。
+on:
+  push:
+    paths:
+      - 'ios/**'
+      - 'web/**'
+      - '.github/workflows/build-ios.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 同步 PWA 资源
+        run: |
+          cd ios
+          mkdir -p www
+          rm -rf www/*
+          cp -r ../web/* www/
+
+      - name: 安装依赖
+        working-directory: ios
+        run: npm install --no-audit --no-fund
+
+      - name: 生成 Xcode 工程
+        working-directory: ios
+        run: npx cap add ios
+
+      - name: 同步
+        working-directory: ios
+        run: npx cap sync ios
+
+      - name: 构建(无签名)
+        run: |
+          set -o pipefail
+          cd ios
+          xcodebuild \
+            -workspace ios/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build | xcpretty || xcodebuild \
+            -workspace ios/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: 打包 IPA
+        run: |
+          APP=$(find ios/build/dd/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          echo "APP=$APP"
+          mkdir -p ios/build/ipa/Payload
+          cp -r "$APP" ios/build/ipa/Payload/
+          cd ios/build/ipa
+          zip -qry ../../ssq-generator-unsigned.ipa Payload
+          cd ../../..
+          ls -la ios/ssq-generator-unsigned.ipa
+
+      - name: 上传 IPA 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: ssq-generator-ios-ipa
+          path: ios/ssq-generator-unsigned.ipa
+          retention-days: 90
+
+      - name: 打印说明
+        run: |
+          echo ""
+          echo "IPA 已产出(未签名)。"
+          echo "装到 iPhone 需要你自己的签名:"
+          echo "  · 免费 Apple ID  -> Xcode 免费 provisioning,7 天有效期"
+          echo "  · 付费开发者账号 -> 1 年有效期,或 TestFlight 分发"
+          echo "详见 ios/README.md"

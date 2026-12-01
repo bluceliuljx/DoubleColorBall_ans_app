@@ -1,0 +1,63 @@
+name: 构建 Android APK
+
+# GitHub 的 ubuntu runner 自带 JDK 17 + Android SDK,推代码就出 APK。
+on:
+  push:
+    paths:
+      - 'android/**'
+      - 'web/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: 同步 PWA 资源到 assets/www
+        run: |
+          rm -rf android/app/src/main/assets/www
+          mkdir -p android/app/src/main/assets/www
+          cp -r web/* android/app/src/main/assets/www/
+
+      - name: 生成签名密钥(只存在于本次运行的 runner,不落仓库)
+        env:
+          KEYSTORE_PW: ${{ secrets.APK_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_PW" ]; then
+            KEYSTORE_PW="$(head -c 24 /dev/urandom | base64 | tr -d '/+=' | head -c 20)"
+            echo "no secret configured - using an ephemeral key for this CI run only"
+          fi
+          keytool -genkeypair -v \
+            -keystore android/ssq-release.jks -storepass "$KEYSTORE_PW" -keypass "$KEYSTORE_PW" \
+            -alias ssq -keyalg RSA -keysize 2048 -validity 10950 \
+            -dname "CN=SSQ Generator, OU=Research, O=Local, L=NA, ST=NA, C=CN"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=ssq\nkeyPassword=%s\n' \
+            "$GITHUB_WORKSPACE/android/ssq-release.jks" "$KEYSTORE_PW" "$KEYSTORE_PW" \
+            > android/ssq-signing.properties
+
+      - name: 构建 APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon
+
+      - name: 上传 APK 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: ssq-generator-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          retention-days: 90
+
+      - name: 打印说明
+        run: |
+          ls -la android/app/build/outputs/apk/release/
+          echo ""
+          echo "APK 已产出。把 APK 传到手机点击安装即可"
+          echo "(需在手机设置里允许「安装未知来源应用」)"

@@ -1,0 +1,32 @@
+name: 更新双色球历史数据
+
+# 每天 21:05 / 23:05 / 01:05(北京时间)抓一次(开奖 20:30,之后陆续更新)。
+# 写入 web/data/latest.json —— 而 Pages 部署的就是 web/ 目录,
+# 所以网页端**同源**就能取到,不需要 CORS、不需要任何配置。
+on:
+  schedule:
+    - cron: "5 13,15,17 * * *"
+  workflow_dispatch:
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 抓取并写入 JSON
+        run: python web/update_data.py
+
+      - name: 提交更新
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/data/latest.json web/data/ssq_history.json
+          git diff --staged --quiet || git commit -m "chore: 更新双色球历史数据"
+          git push

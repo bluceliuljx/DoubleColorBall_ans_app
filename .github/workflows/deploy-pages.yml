@@ -1,0 +1,41 @@
+name: 部署 PWA 到 GitHub Pages
+
+# 把 web/ 目录部署成 GitHub Pages 站点。
+# 部署后手机浏览器打开 https://<user>.github.io/<repo>/ 即可使用,
+# iPhone 用 Safari「添加到主屏幕」就变成一个独立 App。
+#
+# 前提:仓库 Settings → Pages → Source 选 "GitHub Actions"
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'web/**'
+      - '.github/workflows/deploy-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
